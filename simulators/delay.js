@@ -12,21 +12,31 @@ function stop(){if(timer)clearInterval(timer);timer=null;$('scan').textContent='
 function record(){const delay=delayFromStage(v.x);points=points.filter(p=>Math.abs(p[0]-delay)>0.0001);points.push([delay,signal(delay,v.tau,v.pump,v.probe)]);points.sort((a,b)=>a[0]-b[0]);}
 function render(editing){
  for(const [,id] of specs){for(const prefix of ['', 'number-'])if(editing!==prefix+id)$(prefix+id).value=Number(v[id].toFixed(5));$('value-'+id).textContent=v[id].toFixed(id==='x'?3:id==='tau'?1:0);}
- const delay=delayFromStage(v.x),pumpTime=-delay,value=signal(delay,v.tau,v.pump,v.probe),mirrorX=355+v.x*55;
- let optics=text(20,28,'Pump만 이동 stage를 왕복합니다. (배치 개념도)');
- optics+=line(60,85,mirrorX,85,colors.pump)+line(mirrorX,85,mirrorX,145,colors.pump)+line(mirrorX,145,190,145,colors.pump)+line(190,145,190,230,colors.pump)+line(190,230,615,230,colors.pump);
- optics+=line(60,290,540,290,colors.probe)+line(540,290,615,230,colors.probe);
- optics+=`<rect x="${mirrorX-35}" y="57" width="70" height="116" rx="8" stroke="#97af99" fill="none" stroke-dasharray="4 4"/>`;
- for(const [x,y,dy] of [[mirrorX,85,13],[mirrorX,145,-13],[190,145,-13],[190,230,13],[540,290,-5]])optics+=line(x-13,y-dy,x+13,y+dy,'#b8e3eb');
- optics+=`<rect x="608" y="210" width="14" height="40" fill="#cce9ad"/>`+text(622,228,'시료')+dot(60,85,colors.pump,6)+dot(60,290,colors.probe,6)+text(25,65,'Pump',colors.pump)+text(25,320,'Probe',colors.probe)+text(mirrorX-50,195,'Retroreflector')+text(265,45,`Stage x = ${v.x.toFixed(3)} mm`)+text(245,340,'← 짧은 경로 (−x)     긴 경로 (+x) →');
- $('optical').innerHTML=svg(optics,365,'Pump가 이동 retroreflector를 왕복한 뒤 시료에 도착하는 광학 경로');
+ const delay=delayFromStage(v.x),pumpTime=-delay,value=signal(delay,v.tau,v.pump,v.probe);
+ // Common-path snapshot: both pulse centers remain before the sample.
+ const pulseWidth=Math.max(v.pump,v.probe)/1000;
+ const snapshot=Math.min(pumpTime,0)-3*pulseWidth-0.15;
+ const latest=Math.max(pumpTime,0)-snapshot+2*pulseWidth;
+ const pixelsPerPs=390/latest,baseline=220,sampleX=700;
+ const center=t=>sampleX-(t-snapshot)*pixelsPerPs;
+ const stageX=390+v.x*45;
+ let optics=text(20,25,`Stage x = ${v.x.toFixed(3)} mm · ΔL = ${(2*v.x).toFixed(3)} mm`);
+ optics+=line(45,70,stageX,70,colors.pump)+line(stageX,70,stageX,125,colors.pump)+line(stageX,125,225,125,colors.pump)+line(225,125,225,baseline,colors.pump)+line(45,baseline,225,baseline,colors.probe)+line(225,baseline,sampleX,baseline,'#d9e5d7');
+ optics+=`<rect x="${stageX-25}" y="48" width="50" height="98" rx="5" stroke="#789785" fill="none" stroke-dasharray="4 4"/>`;
+ for(const [x,y,dy] of [[stageX,70,12],[stageX,125,-12],[225,125,-12]])optics+=line(x-12,y-dy,x+12,y+dy,'#b8e3eb');
+ optics+=line(211,206,239,234,'#d7efab')+text(28,53,'Pump',colors.pump)+text(28,199,'Probe',colors.probe)+text(98,255,'Beam combiner')+text(stageX+35,100,'왕복');
+ optics+=`<rect x="${sampleX}" y="171" width="9" height="70" rx="2" fill="#cce9ad"/>`+text(684,158,'시료');
+ const envelope=(arrival,width,color,dashed)=>{
+  const cx=center(arrival),fw=width/1000*pixelsPerPs;
+  return path(x=>Math.exp(-4*Math.LN2*((x-cx)/fw)**2),265,698,x=>x,a=>baseline-62*a,color,dashed)+dot(cx,baseline,color,3);
+ };
+ optics+=envelope(pumpTime,v.pump,colors.pump,false)+envelope(0,v.probe,colors.probe,true);
+ optics+=text(285,155,'공통 광경로 · 펄스 진행 →')+text(270,252,`공간 간격 c|Δt| = ${(C*Math.abs(delay)).toFixed(3)} mm`);
+ optics+=text(20,285,`Pump 도착: ${pumpTime.toFixed(3)} ps`,colors.pump)+text(390,285,'Probe 도착: 0 ps',colors.probe);
+ optics+=text(20,312,'빨강 실선: Pump · 파랑 점선: Probe · 시료에 가까울수록 먼저 도착');
+ optics+=text(20,339,'펄스 공간 분포 스냅샷 · 공통 경로 자동 확대 (배치도와 축척 다름)');
+ $('optical').innerHTML=svg(optics,360,'Pump와 Probe가 합쳐진 공통 광경로 위의 펄스 공간 분포와 시료 도착 순서');
  $('metrics').innerHTML=[['Pump 광경로 변화',`${(2*v.x).toFixed(3)} mm`],['Δt = tProbe − tPump',`${delay.toFixed(3)} ps`],['측정 신호 S(Δt)',`${value.toFixed(4)} a.u.`],['Cross-correlation FWHM',`${(crossWidth(v.pump,v.probe)*1000).toFixed(1)} fs`]].map(([k,n])=>`<div class="metric"><h3>${k}</h3><strong>${n}</strong></div>`).join('');
- const span=Math.max(0.6,Math.abs(pumpTime)/2+3*Math.max(v.pump,v.probe)/1000),mid=pumpTime/2,lo=mid-span,hi=mid+span,X=t=>65+(t-lo)/(hi-lo)*620,Y=a=>185-a*115;
- let arrival=line(65,185,685,185,'#60816c')+text(20,25,'시료에서의 펄스 intensity (각 펄스의 최대값 = 1)');
- for(let i=0;i<=4;i++){const t=lo+(hi-lo)*i/4;arrival+=line(X(t),185,X(t),190,'#60816c')+text(X(t)-16,210,t.toFixed(2));}
- arrival+=path(t=>Math.exp(-4*Math.LN2*((t-pumpTime)/(v.pump/1000))**2),lo,hi,X,Y,colors.pump)+path(t=>Math.exp(-4*Math.LN2*(t/(v.probe/1000))**2),lo,hi,X,Y,colors.probe);
- arrival+=line(X(pumpTime),60,X(pumpTime),185,colors.pump,true)+line(X(0),60,X(0),185,colors.probe,true)+text(65,48,`Pump ${pumpTime.toFixed(3)} ps`,colors.pump)+text(470,48,'Probe 0 ps (고정)',colors.probe)+text(235,245,'실험실 시간 t (ps) · 자동 확대 축');
- $('arrival').innerHTML=svg(arrival,265,'Pump와 Probe의 시료 도착 시간 및 펄스 폭');
  const DX=t=>65+(t+10.1)/20.2*620,DY=a=>235-a*175;
  let graph=text(20,25,'이완 응답과 Probe 측정점 · Pump 도착을 Δt = 0으로 정의')+line(65,235,685,235,'#60816c')+line(65,55,65,235,'#60816c');
  for(const t of [-10,-5,0,5,10])graph+=line(DX(t),235,DX(t),240,'#60816c')+text(DX(t)-12,260,`${t}`);
@@ -45,3 +55,6 @@ for(const [id,d] of [['positive',1],['negative',-1]])$(id).onclick=()=>{stop();v
 $('record').onclick=()=>{stop();record();render();};$('clear').onclick=()=>{stop();points=[];render();};
 $('scan').onclick=()=>{if(timer){stop();return;}points=[];scanIndex=0;$('scan').textContent='스캔 정지';$('scan').setAttribute('aria-pressed','true');const tick=()=>{v.x=stageFromDelay(-10+scanIndex*0.1);record();render();scanIndex++;if(scanIndex>200)stop();};tick();timer=setInterval(tick,65);};
 $('reset').onclick=()=>{stop();points=[];v={...defaults};render();};document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});window.addEventListener('pagehide',stop);render();
+
+$('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{$('status').textContent='이 브라우저에서는 전체화면을 지원하지 않습니다. 창을 넓혀 이용하세요.';}};
+document.addEventListener('fullscreenchange',()=>{$('fullscreen').textContent=document.fullscreenElement?'전체화면 나가기':'실습 전체화면';});

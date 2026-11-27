@@ -16,8 +16,8 @@ function render(editing){
  // Common-path snapshot: both pulse centers remain before the sample.
  const pulseWidth=Math.max(v.pump,v.probe)/1000;
  const snapshot=Math.min(pumpTime,0)-3*pulseWidth-0.15;
- const latest=Math.max(pumpTime,0)-snapshot+2*pulseWidth;
- const pixelsPerPs=390/latest,baseline=220,sampleX=700;
+ // Fixed spatial scale for the full ±10 ps scan and 50–1000 fs widths.
+ const pixelsPerPs=26,baseline=220,sampleX=700;
  const center=t=>sampleX-(t-snapshot)*pixelsPerPs;
  const stageX=390+v.x*45;
  let optics=text(20,25,`Stage x = ${v.x.toFixed(3)} mm · ΔL = ${(2*v.x).toFixed(3)} mm`);
@@ -28,13 +28,13 @@ function render(editing){
  optics+=`<rect x="${sampleX}" y="171" width="9" height="70" rx="2" fill="#cce9ad"/>`+text(684,158,'시료');
  const envelope=(arrival,width,color,dashed)=>{
   const cx=center(arrival),fw=width/1000*pixelsPerPs;
-  return path(x=>Math.exp(-4*Math.LN2*((x-cx)/fw)**2),265,698,x=>x,a=>baseline-62*a,color,dashed)+dot(cx,baseline,color,3);
+  return path(x=>Math.exp(-4*Math.LN2*((x-cx)/fw)**2),cx-3*fw,cx+3*fw,x=>x,a=>baseline-62*a,color,dashed)+dot(cx,baseline,color,3);
  };
  optics+=envelope(pumpTime,v.pump,colors.pump,false)+envelope(0,v.probe,colors.probe,true);
  optics+=text(285,155,'공통 광경로 · 펄스 진행 →')+text(270,252,`공간 간격 c|Δt| = ${(C*Math.abs(delay)).toFixed(3)} mm`);
  optics+=text(20,285,`Pump 도착: ${pumpTime.toFixed(3)} ps`,colors.pump)+text(390,285,'Probe 도착: 0 ps',colors.probe);
  optics+=text(20,312,'빨강 실선: Pump · 파랑 점선: Probe · 시료에 가까울수록 먼저 도착');
- optics+=text(20,339,'펄스 공간 분포 스냅샷 · 공통 경로 자동 확대 (배치도와 축척 다름)');
+ optics+=text(20,339,'펄스 공간 분포 스냅샷 · 공통 경로 고정 축척 (배치도와 축척 다름)');
  $('optical').innerHTML=svg(optics,360,'Pump와 Probe가 합쳐진 공통 광경로 위의 펄스 공간 분포와 시료 도착 순서');
  $('metrics').innerHTML=[['Pump 광경로 변화',`${(2*v.x).toFixed(3)} mm`],['Δt = tProbe − tPump',`${delay.toFixed(3)} ps`],['측정 신호 S(Δt)',`${value.toFixed(4)} a.u.`],['Cross-correlation FWHM',`${(crossWidth(v.pump,v.probe)*1000).toFixed(1)} fs`]].map(([k,n])=>`<div class="metric"><h3>${k}</h3><strong>${n}</strong></div>`).join('');
  const DX=t=>65+(t+10.1)/20.2*620,DY=a=>235-a*175;

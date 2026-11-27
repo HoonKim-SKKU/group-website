@@ -13,12 +13,9 @@ function record(){const delay=delayFromStage(v.x);points=points.filter(p=>Math.a
 function render(editing){
  for(const [,id] of specs){for(const prefix of ['', 'number-'])if(editing!==prefix+id)$(prefix+id).value=Number(v[id].toFixed(5));$('value-'+id).textContent=v[id].toFixed(id==='x'?3:id==='tau'?1:0);}
  const delay=delayFromStage(v.x),pumpTime=-delay,value=signal(delay,v.tau,v.pump,v.probe);
- // Common-path snapshot: both pulse centers remain before the sample.
- const pulseWidth=Math.max(v.pump,v.probe)/1000;
- const snapshot=Math.min(pumpTime,0)-3*pulseWidth-0.15;
- // Fixed spatial scale for the full ±10 ps scan and 50–1000 fs widths.
- const pixelsPerPs=26,baseline=220,sampleX=700;
- const center=t=>sampleX-(t-snapshot)*pixelsPerPs;
+ // Fixed observation time and scale: extra pump path 2x moves its center by -2x.
+ const pixelsPerPs=18,baseline=220,sampleX=700,probeCenter=470;
+ const center=t=>probeCenter-t*pixelsPerPs;
  const stageX=390+v.x*45;
  let optics=text(20,25,`Stage x = ${v.x.toFixed(3)} mm · ΔL = ${(2*v.x).toFixed(3)} mm`);
  optics+=line(45,70,stageX,70,colors.pump)+line(stageX,70,stageX,125,colors.pump)+line(stageX,125,225,125,colors.pump)+line(225,125,225,baseline,colors.pump)+line(45,baseline,225,baseline,colors.probe)+line(225,baseline,sampleX,baseline,'#d9e5d7');
@@ -34,7 +31,7 @@ function render(editing){
  optics+=text(285,155,'공통 광경로 · 펄스 진행 →')+text(270,252,`공간 간격 c|Δt| = ${(C*Math.abs(delay)).toFixed(3)} mm`);
  optics+=text(20,285,`Pump 도착: ${pumpTime.toFixed(3)} ps`,colors.pump)+text(390,285,'Probe 도착: 0 ps',colors.probe);
  optics+=text(20,312,'빨강 실선: Pump · 파랑 점선: Probe · 시료에 가까울수록 먼저 도착');
- optics+=text(20,339,'펄스 공간 분포 스냅샷 · 공통 경로 고정 축척 (배치도와 축척 다름)');
+ optics+=text(20,339,'펄스 공간 분포 스냅샷 · Probe 위치 고정 · Pump 이동 = −2x (고정 축척)');
  $('optical').innerHTML=svg(optics,360,'Pump와 Probe가 합쳐진 공통 광경로 위의 펄스 공간 분포와 시료 도착 순서');
  $('metrics').innerHTML=[['Pump 광경로 변화',`${(2*v.x).toFixed(3)} mm`],['Δt = tProbe − tPump',`${delay.toFixed(3)} ps`],['측정 신호 S(Δt)',`${value.toFixed(4)} a.u.`],['Cross-correlation FWHM',`${(crossWidth(v.pump,v.probe)*1000).toFixed(1)} fs`]].map(([k,n])=>`<div class="metric"><h3>${k}</h3><strong>${n}</strong></div>`).join('');
  const DX=t=>65+(t+10.1)/20.2*620,DY=a=>235-a*175;

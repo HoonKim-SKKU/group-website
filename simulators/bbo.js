@@ -1,3 +1,4 @@
+import {ellipsoidSVG} from './bbo-ellipsoid.js';
 import {bboResult,phaseFactor,sinc} from './bbo-physics.js';
 import formulas from './formulas.js';
 const $=id=>document.getElementById(id),defaults={wavelength:800,theta:28,length:0.5,beta:0};let v={...defaults};
@@ -11,7 +12,16 @@ const dot=(x,y,color)=>`<circle cx="${x}" cy="${y}" r="4" fill="${color}"/>`;
 const svg=(s,label)=>`<svg viewBox="0 0 460 340" role="img" aria-label="${label}">${s}</svg>`;
 function curve(fn,lo,hi,X,Y,color,dash=false){return `<path d="${Array.from({length:601},(_,i)=>{const t=lo+(hi-lo)*i/600;return `${i?'L':'M'}${X(t)} ${Y(fn(t))}`;}).join(' ')}" fill="none" stroke="${color}" stroke-width="2" ${dash?'stroke-dasharray="5 5"':''}/>`;}
 function axes(xlabel){let s=line(55,255,420,255,c.grid)+line(55,55,55,255,c.grid);for(const y of [0,0.5,1])s+=line(55,255-195*y,420,255-195*y,c.grid,true)+text(15,260-195*y,`${y}`);return s+text(130,302,xlabel);}
+let viewYaw=-35,viewPitch=25;
+function renderEllipsoid(){
+ $('ellipsoid').innerHTML=ellipsoidSVG(v.wavelength,v.theta,viewYaw,viewPitch);
+ const r=bboResult(v);$('ellipsoid-values').textContent=`n₂ω,eff = ${r.harmonicIndex.toFixed(5)} · nω,o = ${r.pumpIndex.toFixed(5)} · Δn = ${(r.harmonicIndex-r.pumpIndex).toFixed(6)}`;
+}
+$('view-yaw').oninput=e=>{viewYaw=+e.target.value;renderEllipsoid();};
+$('view-pitch').oninput=e=>{viewPitch=+e.target.value;renderEllipsoid();};
+$('view-reset').onclick=()=>{viewYaw=-35;viewPitch=25;$('view-yaw').value=viewYaw;$('view-pitch').value=viewPitch;renderEllipsoid();};
 function render(editing){
+ renderEllipsoid();
  for(const [,id] of spec){for(const prefix of ['', 'number-'])if(editing!==prefix+id)$(prefix+id).value=Number(v[id].toFixed(5));$('value-'+id).textContent=v[id].toFixed(id==='theta'?3:id==='length'?2:0);}
  const r=bboResult(v),angle=v.theta*Math.PI/180;
  let scene=text(18,27,'β-BBO · Type-I: o + o → e');
